@@ -551,10 +551,17 @@ void inkpad_draw(Context* context) {
 				int last = strlen(ent->text.content) > 0 ? strlen(ent->text.content)-1 : 0;
 				ent->text.content[last] = 0;
 			} else {
-				char c = GetCharPressed();
-				size_t i = strlen(ent->text.content);
-				if (i < MAX_TEXT_SIZE)
-					ent->text.content[strlen(ent->text.content)] = c;
+				int key = GetCharPressed();
+				while (key > 0) {
+					size_t buf_len = strlen(ent->text.content);
+					size_t rune_len = 0;
+					const char *utf8 = CodepointToUTF8(key, &rune_len);
+
+					if ((buf_len+rune_len) >= MAX_TEXT_SIZE) break;
+					for (size_t c = 0, i = buf_len; c < rune_len; c++, i++)
+						ent->text.content[i] = utf8[c];
+				    key = GetCharPressed();
+				}
 			}
 		}
 		break;
@@ -1126,8 +1133,10 @@ int main(void) {
 #endif
 
 	// Loading assets and configuration
-	global_font = LoadFontFromMemory(".ttf", INKPAD_FILE_DATA_Inter_SemiBold_ttf, INKPAD_FILE_SIZE_Inter_SemiBold_ttf, 90, NULL, 0);;;;;;
-
+	global_font = LoadFontFromMemory(".ttf", INKPAD_FILE_DATA_Inter_SemiBold_ttf, INKPAD_FILE_SIZE_Inter_SemiBold_ttf, 120, NULL, 256);
+	GenTextureMipmaps(&global_font.texture);
+	SetTextureFilter(global_font.texture, TEXTURE_FILTER_BILINEAR);
+	
 	inkpad_context_init(&context);
 	
 	// Window
