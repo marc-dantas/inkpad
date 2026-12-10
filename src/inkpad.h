@@ -139,20 +139,21 @@ typedef struct {
 //// Global Context ////
 
 typedef struct {
-	bool    cancel;                        // Flag to cancel the current stroke action being done
-	bool    typing;                        // When in text mode during typing, this flag is true
-	bool    show_panel;                    // Show panel (toggle w/ F11)
-	size_t  timer;                         // General-purpose timer
-	size_t  current_page;                  // Index of the current page selected
-	Mode    last_mode;                     // Last mode
-	Mode    mode;                          // Current mode
-	Canvas* canvas;                        // Current canvas object
-	Entity  current_entity;                // Current entity to be saved between frames
-	Stroke  s;                             // Current stroke state
-	Vector2 last_point;                    // Used to save the previous point clicked while holding LMB
-	Pages   pages;                         // Pages dynamic array
-	Vector2 mouse_last_position, mouse_current_position; // Auto-describing
+	Entity     current_entity;             // Current entity to be saved between frames
+	Pages      pages;                      // Pages dynamic array
 	FXAAShader fxaa;
+	Canvas*    canvas;                     // Current canvas object
+	size_t     timer,                      // General-purpose timer
+	           current_page;               // Index of the current page selected
+	Stroke     s;                          // Current stroke state
+	Vector2    last_point,                 // Used to save the previous point clicked while holding LMB
+	           mouse_last_position,
+	           mouse_current_position;     // Auto-describing
+	Mode       last_mode,                  // Last mode
+	           mode;                       // Current mode
+	bool       cancel,                     // Flag to cancel the current stroke action being done
+	           typing,                     // When in text mode during typing, this flag is true
+	           show_panel;                 // Show panel (toggle w/ F11)
 } Context;
 
 #endif
