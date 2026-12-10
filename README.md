@@ -16,33 +16,16 @@ Inkpad depends on [Raylib](https://www.raylib.com/).
 #### Instruction
 Clone the repository and build Inkpad using [`nob`](https://github.com/tsoding/nob.h).
 
-Provide one of the following command line arguments below to `nob` executable to build for different platforms:
+```console
+$ cc -o nob nob.c
+$ ./nob pack && ./nob release <PLATFORM>
+```
+
+Provide one of the following `<PLATFORM>` arguments below to `nob release` to build for your platform:
 - `linux-x86_64`: build for Linux x86_64
 - `windows-x86_64`: build for Windows x86_64 (using [mingw-w64](https://en.wikipedia.org/wiki/MinGW))
 
-If you do not provide any of them, the default is Linux x86_64.
-
-If it is your first time building the same version, you need to pack the necessary assets for the
-software to work. In case you don't, the build will not succeed.
-
-To pack the assets, use the built-in asset packer:
-```console
-./nob pack
-```
-
----
-
-In a nutshell, this is what you need to do:
-
-```console
-$ cc -o nob nob.c
-$ ./nob pack && ./nob
-```
-
-After build, run the executable at `bin/` folder.
-```console
-$ ./bin/inkpad
-```
+After build, the executable will be inside `bin/<PLATFORM>/` subdirectory.
 
 #### Installation (optional)
 If you are on Linux, you can move the compiled executable to `/usr/local/bin`
