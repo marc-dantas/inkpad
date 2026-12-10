@@ -91,13 +91,19 @@ bool pack_assets(Assets assets, const char* output_assets_dir) {
 
 //// Build system ////
 
-bool release(const char* name, const char* build_path) {
+typedef struct {
+	const char* name;
+	bool (*build)(bool);
+} Platform;
+
+bool release(Platform plat, const char* name, const char* build_path) {
 	char* name_dir = strdup(temp_sprintf(RELEASE_DIR"%s", name));
 	if (!mkdir_if_not_exists(RELEASE_DIR)) return false;
 	if (!mkdir_if_not_exists(name_dir)) return false;
 	if (!copy_directory_recursively(build_path, name_dir)) return false;
+	if (!(*plat.build)(false)) return false;
 
-	cmd_append(&cmd, "zip", "-r", temp_sprintf("%s.zip", name), name_dir);
+	cmd_append(&cmd, "zip", "-r", temp_sprintf(RELEASE_DIR"%s.zip", name), name_dir);
 
 	return cmd_run(&cmd);
 }
@@ -148,11 +154,6 @@ bool build_windows_x86_64(bool debug) {
 
 	return cmd_run(&cmd);
 }
-
-typedef struct {
-	const char* name;
-	bool (*build)(bool);
-} Platform;
 
 static const Platform platforms[] = {
 	{ // 0th item is the default platform to build
@@ -206,6 +207,7 @@ int main(int argc, char** argv) {
 	NOB_GO_REBUILD_URSELF(argc, argv);
 
 	if (!mkdir_if_not_exists(OUTPUT_DIR)) return 1;
+	if (!mkdir_if_not_exists(RELEASE_DIR)) return 1;
 
 	assert(ARRAY_LEN(platforms) >= 1);
 	if (argc <= 1) {
@@ -221,11 +223,11 @@ int main(int argc, char** argv) {
 			Platform plat = platforms[i];
 			nob_log(NOB_INFO, "Releasing Inkpad for %s", plat.name);
 			if (argc < 3) {
-				if (!(*plat.build)(false)) return 1;
-				release(temp_sprintf("inkpad-%s", plat.name), temp_sprintf(OUTPUT_DIR"%s", plat.name));
+				if (!release(plat, temp_sprintf("inkpad-%s", plat.name), temp_sprintf(OUTPUT_DIR"%s", plat.name)))
+					return 1;
 			} else if (strcmp(argv[1], plat.name) == 0) {
-				if (!(*plat.build)(false)) return 1;
-				release(temp_sprintf("inkpad-%s", plat.name), temp_sprintf(OUTPUT_DIR"%s", plat.name));
+				if (!release(plat, temp_sprintf("inkpad-%s", plat.name), temp_sprintf(OUTPUT_DIR"%s", plat.name)))
+					return 1;
 				return 0;
 			}
 		}
