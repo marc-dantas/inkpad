@@ -121,6 +121,9 @@ typedef struct {
 	History         history;
 	RenderTexture2D cache;
 	bool            redraw;
+
+	float zoom;  // visual factor of canvas' width
+	Vector2 pan; // visual pan offset of x and y (in pixels)
 } Canvas;
 
 typedef struct {
@@ -147,6 +150,7 @@ typedef struct {
 	           current_page;               // Index of the current page selected
 	Stroke     s;                          // Current stroke state
 	Vector2    last_point,                 // Used to save the previous point clicked while holding LMB
+	           pan_start,                  // Used to save the original pan state to be updated
 	           mouse_last_position,
 	           mouse_current_position;     // Auto-describing
 	Mode       last_mode,                  // Last mode

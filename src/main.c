@@ -69,7 +69,25 @@ float point_segment_distance(Vector2 p, Vector2 a, Vector2 b) {
     return sqrtf(dx*dx + dy*dy);
 }
 
-Rectangle inkpad_entity_calculate_bb(Entity entity) {
+
+Vector2 inkpad_canvas_coordinate_apply(const Canvas* canvas, Vector2 coord) {
+	return (Vector2) { canvas->pan.x + coord.x, canvas->pan.y + coord.y };
+}
+
+Rectangle inkpad_canvas_rectangle_apply(const Canvas* canvas, Rectangle rect) {
+	return (Rectangle) { canvas->pan.x + rect.x, canvas->pan.y + rect.y, rect.width, rect.height };
+}
+
+Rectangle inkpad_canvas_rectangle_restore(const Canvas* canvas, Rectangle rect) {
+	return (Rectangle) { rect.x - canvas->pan.x, rect.y - canvas->pan.y, rect.width, rect.height };
+}
+
+Vector2 inkpad_canvas_coordinate_restore(const Canvas* canvas, Vector2 coord) {
+	return (Vector2) { coord.x - canvas->pan.x, coord.y - canvas->pan.y };
+}
+
+Rectangle inkpad_entity_calculate_bb(Entity entity, const Canvas* canvas) {
+	Rectangle rect = {0};
 	switch (entity.kind) {
 	case ENTITY_PATH: {
 		Vector2 max = {0};
@@ -82,7 +100,7 @@ Rectangle inkpad_entity_calculate_bb(Entity entity) {
 			if (min.x >= point.x) min.x = point.x;
 			if (min.y >= point.y) min.y = point.y;
 		}
-		return (Rectangle) {
+		rect = (Rectangle) {
 			min.x - entity.stroke.thick/2,
 			min.y - entity.stroke.thick/2,
 			max.x - min.x + entity.stroke.thick,
@@ -90,7 +108,7 @@ Rectangle inkpad_entity_calculate_bb(Entity entity) {
 		};
 	} break;
 	case ENTITY_LINE: {
-		return (Rectangle) {
+		rect = (Rectangle) {
 			fminf(entity.line.start.x, entity.line.end.x) - entity.stroke.thick/2,
 			fminf(entity.line.start.y, entity.line.end.y) - entity.stroke.thick/2,
 			fmaxf(entity.line.start.x, entity.line.end.x) - fminf(entity.line.start.x, entity.line.end.x) + entity.stroke.thick,
@@ -98,7 +116,7 @@ Rectangle inkpad_entity_calculate_bb(Entity entity) {
 		};
 	} break;
 	case ENTITY_RECT: {
-		return (Rectangle) {
+		rect = (Rectangle) {
 			entity.rect.bb.x - entity.stroke.thick/2 - 5,
 			entity.rect.bb.y - entity.stroke.thick/2 - 5,
 			entity.rect.bb.width + entity.stroke.thick + 10,
@@ -106,7 +124,7 @@ Rectangle inkpad_entity_calculate_bb(Entity entity) {
 		};
 	} break;
 	case ENTITY_CIRCLE: {
-		return (Rectangle) {
+		rect = (Rectangle) {
 			entity.circle.center.x - entity.circle.radius - entity.stroke.thick,
 			entity.circle.center.y - entity.circle.radius - entity.stroke.thick,
 			entity.circle.radius*2 + entity.stroke.thick*2,
@@ -115,7 +133,7 @@ Rectangle inkpad_entity_calculate_bb(Entity entity) {
 	} break;
 	case ENTITY_TEXT: {
 		Vector2 size = MeasureTextEx(global_font, entity.text.content, entity.stroke.thick * 2, 1.0f);
-		return (Rectangle) {
+		rect = (Rectangle) {
 			entity.text.position.x,
 			entity.text.position.y - entity.stroke.thick,
 			size.x,
@@ -123,6 +141,8 @@ Rectangle inkpad_entity_calculate_bb(Entity entity) {
 		};
 	} break;
 	}
+	rect = inkpad_canvas_rectangle_apply(canvas, rect);
+	return rect;
 }
 
 void inkpad_entity_free(Entity* entity) {
@@ -153,13 +173,71 @@ void inkpad_canvas_history_gc(Canvas* canvas) {
 	}
 }
 
+Entity inkpad_canvas_entity_restore(const Canvas* canvas, Entity entity) {
+	Entity restored = entity;
+	switch (restored.kind) {
+	case ENTITY_PATH: {
+		for (size_t i = 0; i < restored.path.count; ++i) {
+			restored.path.items[i] = inkpad_canvas_coordinate_restore(canvas, restored.path.items[i]);
+		}
+	} break;
+	case ENTITY_LINE: {
+		restored.line.start = inkpad_canvas_coordinate_restore(canvas, restored.line.start);
+		restored.line.end = inkpad_canvas_coordinate_restore(canvas, restored.line.end);
+	} break;
+	case ENTITY_RECT: {
+		Vector2 resolved = inkpad_canvas_coordinate_restore(canvas, (Vector2){restored.rect.bb.x, restored.rect.bb.y});
+		restored.rect.bb.x = resolved.x;
+		restored.rect.bb.y = resolved.y;
+	} break;
+	case ENTITY_CIRCLE: {
+		restored.circle.center = inkpad_canvas_coordinate_restore(canvas, restored.circle.center);
+	} break;
+	case ENTITY_TEXT: {
+		restored.text.position = inkpad_canvas_coordinate_restore(canvas, restored.text.position);
+	} break;
+	default: {
+	} break;
+	}
+	return restored;
+}
+
+Entity inkpad_canvas_entity_apply(const Canvas* canvas, Entity entity) {
+	Entity applied = entity;
+	switch (applied.kind) {
+	case ENTITY_PATH: {
+		for (size_t i = 0; i < applied.path.count; ++i) {
+			applied.path.items[i] = inkpad_canvas_coordinate_apply(canvas, applied.path.items[i]);
+		}
+	} break;
+	case ENTITY_LINE: {
+		applied.line.start = inkpad_canvas_coordinate_apply(canvas, applied.line.start);
+		applied.line.end = inkpad_canvas_coordinate_apply(canvas, applied.line.end);
+	} break;
+	case ENTITY_RECT: {
+		Vector2 resolved = inkpad_canvas_coordinate_apply(canvas, (Vector2){applied.rect.bb.x, applied.rect.bb.y});
+		applied.rect.bb.x = resolved.x;
+		applied.rect.bb.y = resolved.y;
+	} break;
+	case ENTITY_CIRCLE: {
+		applied.circle.center = inkpad_canvas_coordinate_apply(canvas, applied.circle.center);
+	} break;
+	case ENTITY_TEXT: {
+		applied.text.position = inkpad_canvas_coordinate_apply(canvas, applied.text.position);
+	} break;
+	default: {
+	} break;
+	}
+	return applied;
+}
+
 void inkpad_canvas_add_entity(Canvas* canvas, Entity entity) {
 	History* history = &canvas->history;
 
 	inkpad_canvas_history_gc(canvas);
 
 	size_t entity_index = canvas->count;
-	da_append(canvas, entity);
+	da_append(canvas, inkpad_canvas_entity_apply(canvas, entity));
 	
 	da_append(history, ((Action) {
 		.kind = ACTION_ADD_ENTITY,
@@ -449,7 +527,7 @@ void inkpad_draw(Context* context) {
 	case MODE_DRAW:
 		ent->kind = ENTITY_PATH;
 		if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
-			ent->bb = inkpad_entity_calculate_bb(*ent);
+			ent->bb = inkpad_entity_calculate_bb(*ent, context->canvas);
 			entity_done = true;
 		}
 		
@@ -490,7 +568,7 @@ void inkpad_draw(Context* context) {
 		if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
 			ent->line.start = *last_point;
 			ent->line.end = mouse_current_position;
-			ent->bb = inkpad_entity_calculate_bb(*ent);
+			ent->bb = inkpad_entity_calculate_bb(*ent, context->canvas);
 			entity_done = true;
 		}
 		break;
@@ -524,7 +602,7 @@ void inkpad_draw(Context* context) {
 			}
 
 			ent->rect.bb = rect;
-			ent->bb = inkpad_entity_calculate_bb(*ent);
+			ent->bb = inkpad_entity_calculate_bb(*ent, context->canvas);
 			entity_done = true;
 		}
 		break;
@@ -545,7 +623,7 @@ void inkpad_draw(Context* context) {
 			if (IsKeyPressed(KEY_ENTER)) {
 				ent->text.position = *last_point;
 				context->typing = false;
-				ent->bb = inkpad_entity_calculate_bb(*ent);
+				ent->bb = inkpad_entity_calculate_bb(*ent, context->canvas);
 				entity_done = true;
 			} else if (IsKeyPressed(KEY_BACKSPACE) || IsKeyPressedRepeat(KEY_BACKSPACE)) {
 				int last = strlen(ent->text.content) > 0 ? strlen(ent->text.content)-1 : 0;
@@ -567,8 +645,11 @@ void inkpad_draw(Context* context) {
 		break;
 	case MODE_ERASE: {
 		size_t entity_index = 0;
-		if (inkpad_entity_collision(context, mouse_current_position, &entity_index)) {
-			DrawRectangleLinesEx(context->canvas->items[entity_index].bb, 1.0f, WHITE);
+		Vector2 resolved_mouse_position = inkpad_canvas_coordinate_apply(context->canvas, mouse_current_position);
+		if (inkpad_entity_collision(context, resolved_mouse_position, &entity_index)) {
+			Rectangle bb = inkpad_canvas_rectangle_restore(context->canvas, context->canvas->items[entity_index].bb);
+			printf("%f %f\n", bb.x, bb.y);
+			DrawRectangleLinesEx(bb, 1.0f, WHITE);
 			if (IsMouseButtonDown(MOUSE_LEFT_BUTTON))
 				inkpad_canvas_remove_entity(context->canvas, entity_index);
 		}
@@ -589,7 +670,7 @@ void inkpad_draw(Context* context) {
 			c = sqrt(a*a + b*b);
 			ent->circle.center = *last_point;
 			ent->circle.radius = c;
-			ent->bb = inkpad_entity_calculate_bb(*ent);
+			ent->bb = inkpad_entity_calculate_bb(*ent, context->canvas);
 			entity_done = true;
 		}
 		break;
@@ -845,11 +926,12 @@ void inkpad_draw_panel(
 
 // Render canvas' cache texture on the screen
 void inkpad_render_canvas(const Context* context, int x, int y) {
-	Texture2D tex = context->canvas->cache.texture;
+	Canvas canvas = *context->canvas;
+	Texture2D tex = canvas.cache.texture;
 	DrawTextureRec(
 		tex,
 		(Rectangle){
-			0, 0,
+			canvas.pan.x, -canvas.pan.y,
 			(float)tex.width,
 			(float)-tex.height
 		}, // Flipped rectangle to fix OpenGL's coordinate system
@@ -954,9 +1036,13 @@ bool inkpad_main(Context* context) {
 		1.0f,
 		WHITE
 	);
-
 	// Input
 	if (!context->typing && is_on_canvas) {
+		if (IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)) {
+			context->canvas->pan.x += context->mouse_last_position.x - context->mouse_current_position.x;
+			context->canvas->pan.y += context->mouse_last_position.y - context->mouse_current_position.y;
+		}
+		
 		// Thickness Operations
 		if (IsKeyPressed(KEY_ONE))   context->s.thick = DEFAULT_THICK;
 		if (IsKeyPressed(KEY_FIVE))  context->s.thick = MAXIMUM_THICK;
