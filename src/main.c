@@ -68,22 +68,34 @@ float point_segment_distance(Vector2 p, Vector2 a, Vector2 b) {
     float dy = p.y - closest.y;
     return sqrtf(dx*dx + dy*dy);
 }
-
-
 Vector2 inkpad_canvas_coordinate_apply(const Canvas* canvas, Vector2 coord) {
-	return (Vector2) { canvas->pan.x + coord.x, canvas->pan.y + coord.y };
+    return GetScreenToWorld2D(coord, canvas->camera);
 }
 
 Rectangle inkpad_canvas_rectangle_apply(const Canvas* canvas, Rectangle rect) {
-	return (Rectangle) { canvas->pan.x + rect.x, canvas->pan.y + rect.y, rect.width, rect.height };
+    Vector2 topLeft = GetScreenToWorld2D((Vector2){ rect.x, rect.y }, canvas->camera);
+    Vector2 bottomRight = GetScreenToWorld2D((Vector2){ rect.x + rect.width, rect.y + rect.height }, canvas->camera);
+    return (Rectangle){
+        topLeft.x,
+        topLeft.y,
+        bottomRight.x - topLeft.x,
+        bottomRight.y - topLeft.y
+    };
 }
 
 Rectangle inkpad_canvas_rectangle_restore(const Canvas* canvas, Rectangle rect) {
-	return (Rectangle) { rect.x - canvas->pan.x, rect.y - canvas->pan.y, rect.width, rect.height };
+    Vector2 topLeft = GetWorldToScreen2D((Vector2){ rect.x, rect.y }, canvas->camera);
+    Vector2 bottomRight = GetWorldToScreen2D((Vector2){ rect.x + rect.width, rect.y + rect.height }, canvas->camera);
+    return (Rectangle){
+        topLeft.x,
+        topLeft.y,
+        bottomRight.x - topLeft.x,
+        bottomRight.y - topLeft.y
+    };
 }
 
 Vector2 inkpad_canvas_coordinate_restore(const Canvas* canvas, Vector2 coord) {
-	return (Vector2) { coord.x - canvas->pan.x, coord.y - canvas->pan.y };
+    return GetWorldToScreen2D(coord, canvas->camera);
 }
 
 Rectangle inkpad_entity_calculate_bb(Entity entity, const Canvas* canvas) {
@@ -852,10 +864,14 @@ void inkpad_pages_remove_ordered(Context* ctx, size_t index) {
 }
 
 Canvas inkpad_create_canvas(void) {
-	return (Canvas){
+	Canvas c = (Canvas){
 		.cache = LoadRenderTexture(GetScreenWidth(), GetScreenHeight()),
-		.redraw = false
+		.redraw = false,
+		.camera = {0}
 	};
+	c.camera.zoom = 1.0f;
+	SetTextureWrap(c.cache.texture, TEXTURE_WRAP_CLAMP);
+	return c;
 }
 
 void inkpad_draw_panel(
@@ -927,17 +943,19 @@ void inkpad_draw_panel(
 // Render canvas' cache texture on the screen
 void inkpad_render_canvas(const Context* context, int x, int y) {
 	Canvas canvas = *context->canvas;
-	Texture2D tex = canvas.cache.texture;
-	DrawTextureRec(
-		tex,
-		(Rectangle){
-			canvas.pan.x, -canvas.pan.y,
-			(float)tex.width,
-			(float)-tex.height
-		}, // Flipped rectangle to fix OpenGL's coordinate system
-		(Vector2){ x, y },
-		WHITE
-	);
+	BeginMode2D(canvas.camera);
+		Texture2D tex = canvas.cache.texture;
+		DrawTextureRec(
+			tex,
+			(Rectangle){
+				0.0f, 0.0f,
+				(float)tex.width,
+				(float)-tex.height
+			}, // Flipped rectangle to fix OpenGL's coordinate system
+			(Vector2){ x, y },
+			WHITE
+		);
+	EndMode2D();
 }
 
 // Redraw the canvas' elements into its cache texture if refresh is needed
@@ -1039,8 +1057,9 @@ bool inkpad_main(Context* context) {
 	// Input
 	if (!context->typing && is_on_canvas) {
 		if (IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)) {
-			context->canvas->pan.x += context->mouse_last_position.x - context->mouse_current_position.x;
-			context->canvas->pan.y += context->mouse_last_position.y - context->mouse_current_position.y;
+			Vector2 delta = GetMouseDelta();
+			context->canvas->camera.target.x -= delta.x / context->canvas->camera.zoom;
+		    context->canvas->camera.target.y -= delta.y / context->canvas->camera.zoom;
 		}
 		
 		// Thickness Operations
@@ -1219,7 +1238,7 @@ int main(void) {
 #endif
 
 	// Loading assets and configuration
-	global_font = LoadFontFromMemory(".ttf", INKPAD_FILE_DATA_Inter_SemiBold_ttf, INKPAD_FILE_SIZE_Inter_SemiBold_ttf, 120, NULL, 256);
+	global_font = LoadFontFromMemory(".ttf", INKPAD_FILE_DATA_Inter_SemiBold_ttf, INKPAD_FILE_SIZE_Inter_SemiBold_ttf, 90, NULL, 256);
 	GenTextureMipmaps(&global_font.texture);
 	SetTextureFilter(global_font.texture, TEXTURE_FILTER_BILINEAR);
 	

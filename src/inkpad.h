@@ -32,7 +32,6 @@
 
 typedef enum {
 	MODE_ERASE = 0,
-	
 	MODE_DRAW,
 	MODE_LINE,
 	MODE_RECT,
@@ -122,8 +121,7 @@ typedef struct {
 	RenderTexture2D cache;
 	bool            redraw;
 
-	float zoom;  // visual factor of canvas' width
-	Vector2 pan; // visual pan offset of x and y (in pixels)
+	Camera2D camera; // visual zoom and panning
 } Canvas;
 
 typedef struct {
