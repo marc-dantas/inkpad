@@ -35,9 +35,9 @@ to make your system threat it as a proper application.
 If you are on Windows, you can put it anywhere you want and then create a
 shortcut to desktop, start menu and/or taskbar.
 
-## Tutorial
-Read the full tutorial [here](./tutorial/).
+## Manual
+Read the full manual [here](./MANUAL.md).
 
 ---
 
-> By Marcio Dantas
+> Copyright(C) 2026 Marcio Dantas
