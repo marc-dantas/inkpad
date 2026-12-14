@@ -185,37 +185,9 @@ void inkpad_canvas_history_gc(Canvas* canvas) {
 	}
 }
 
-Entity inkpad_canvas_entity_restore(const Canvas* canvas, Entity entity) {
-	Entity restored = entity;
-	switch (restored.kind) {
-	case ENTITY_PATH: {
-		for (size_t i = 0; i < restored.path.count; ++i) {
-			restored.path.items[i] = inkpad_canvas_coordinate_restore(canvas, restored.path.items[i]);
-		}
-	} break;
-	case ENTITY_LINE: {
-		restored.line.start = inkpad_canvas_coordinate_restore(canvas, restored.line.start);
-		restored.line.end = inkpad_canvas_coordinate_restore(canvas, restored.line.end);
-	} break;
-	case ENTITY_RECT: {
-		Vector2 resolved = inkpad_canvas_coordinate_restore(canvas, (Vector2){restored.rect.bb.x, restored.rect.bb.y});
-		restored.rect.bb.x = resolved.x;
-		restored.rect.bb.y = resolved.y;
-	} break;
-	case ENTITY_CIRCLE: {
-		restored.circle.center = inkpad_canvas_coordinate_restore(canvas, restored.circle.center);
-	} break;
-	case ENTITY_TEXT: {
-		restored.text.position = inkpad_canvas_coordinate_restore(canvas, restored.text.position);
-	} break;
-	default: {
-	} break;
-	}
-	return restored;
-}
-
 Entity inkpad_canvas_entity_apply(const Canvas* canvas, Entity entity) {
 	Entity applied = entity;
+	applied.stroke.thick *= (float)1/canvas->camera.zoom;
 	switch (applied.kind) {
 	case ENTITY_PATH: {
 		for (size_t i = 0; i < applied.path.count; ++i) {
@@ -233,6 +205,7 @@ Entity inkpad_canvas_entity_apply(const Canvas* canvas, Entity entity) {
 	} break;
 	case ENTITY_CIRCLE: {
 		applied.circle.center = inkpad_canvas_coordinate_apply(canvas, applied.circle.center);
+		applied.circle.radius *= (float)1/canvas->camera.zoom;
 	} break;
 	case ENTITY_TEXT: {
 		applied.text.position = inkpad_canvas_coordinate_apply(canvas, applied.text.position);
@@ -955,6 +928,14 @@ void inkpad_render_canvas(const Context* context, int x, int y) {
 			(Vector2){ x, y },
 			WHITE
 		);
+		Rectangle canvas_bounds = {
+			-1.0f,
+			-1.0f,
+			(float)tex.width+2,
+			(float)tex.height+2
+		};
+		float border_thickness = 1.0f / context->canvas->camera.zoom;
+		DrawRectangleLinesEx(canvas_bounds, border_thickness, WHITE);
 	EndMode2D();
 }
 
@@ -1006,13 +987,25 @@ bool inkpad_main(Context* context) {
 
 	context->mouse_current_position = GetMousePosition();
 
-	bool is_on_canvas = check_boundingbox(
+	Vector2 world_mouse = GetScreenToWorld2D(
+		context->mouse_current_position,
+		context->canvas->camera
+	);
+	
+	int viewport_height = GetScreenHeight() - (context->show_panel ? PANEL_HEIGHT : 0) - context->s.thick / 2;
+	bool in_viewport =
+		context->mouse_current_position.x >= 0 &&
+		context->mouse_current_position.x < GetScreenWidth() &&
+		context->mouse_current_position.y >= 0 &&
+		context->mouse_current_position.y < viewport_height;
+	
+	bool is_on_canvas = in_viewport && check_boundingbox(
 		(Rectangle) {
 			0, 0,
-			GetScreenWidth(),
-			GetScreenHeight() - (context->show_panel ? PANEL_HEIGHT : 0) - context->s.thick/2
+			(float)context->canvas->cache.texture.width,
+			(float)context->canvas->cache.texture.height
 		},
-		context->mouse_current_position
+		world_mouse
 	);
 	if (is_on_canvas) {
 		inkpad_draw(context);
@@ -1060,6 +1053,13 @@ bool inkpad_main(Context* context) {
 			Vector2 delta = GetMouseDelta();
 			context->canvas->camera.target.x -= delta.x / context->canvas->camera.zoom;
 		    context->canvas->camera.target.y -= delta.y / context->canvas->camera.zoom;
+			inkpad_show_stroke_tooltip(context->mouse_current_position, "Viewport pan", TextFormat("%.2f, %.2f", context->canvas->camera.target.x, context->canvas->camera.target.y));
+		}
+
+		// Zoom in and out
+		if (IsKeyDown(KEY_LEFT_CONTROL)) {
+			inkpad_show_stroke_tooltip(context->mouse_current_position, "Viewport zoom", TextFormat("%.2fx", context->canvas->camera.zoom));
+			context->canvas->camera.zoom += GetMouseWheelMove()*0.07f*context->canvas->camera.zoom;
 		}
 		
 		// Thickness Operations
