@@ -3,7 +3,6 @@
 #include <string.h>
 #include <assert.h>
 #include <math.h>
-
 #include "raylib.h"
 #include "raymath.h"
 #include "assets.c"
@@ -827,7 +826,6 @@ void inkpad_debug_text(char* txt, int x, int y) {
 	DrawTextEx(global_font, txt, (Vector2) { x, y }, 20.0f, 1.0f, GREEN);
 }
 
-
 void inkpad_pages_remove_ordered(Context* ctx, size_t index) {
 	UnloadRenderTexture(ctx->pages.items[index].cache);
 	for (size_t i = index+1; i < ctx->pages.count; i++) {
@@ -844,6 +842,9 @@ Canvas inkpad_create_canvas(void) {
 	};
 	c.camera.zoom = 1.0f;
 	SetTextureWrap(c.cache.texture, TEXTURE_WRAP_CLAMP);
+	BeginTextureMode(c.cache);
+		ClearBackground(DEFAULT_CANVAS_BG);
+	EndTextureMode();
 	return c;
 }
 
@@ -852,7 +853,7 @@ void inkpad_draw_panel(
 	Color* color_options,
 	int n_color_options
 ) {
-	DrawRectangle(0, GetScreenHeight() - PANEL_HEIGHT, GetScreenWidth(), PANEL_HEIGHT, PANEL_BGCOLOR);
+	DrawRectangle(0, GetScreenHeight() - PANEL_HEIGHT, GetScreenWidth(), PANEL_HEIGHT, DEFAULT_PANEL_BG);
 	
 	// Version Information
 	Vector2 size = MeasureTextEx(global_font, VERSION_NAME, 15.0f, 1.0f);
@@ -948,7 +949,7 @@ void inkpad_refresh_canvas(Context* context) {
 	SetShaderValue(context->fxaa.shader, context->fxaa.resolution, resolution, SHADER_UNIFORM_VEC2);
 	
 	BeginTextureMode(canvas->cache);
-	ClearBackground(BLANK);
+	ClearBackground(DEFAULT_CANVAS_BG);
 	for (size_t i = canvas->start; i < canvas->count; i++) {
 		Entity entity = canvas->items[i];
 		if (entity.deleted) continue;
@@ -1012,7 +1013,7 @@ bool inkpad_main(Context* context) {
 	}
 
 	// Canvas rendered image drawing
-	ClearBackground(DEFAULT_BGCOLOR);
+	ClearBackground(DEFAULT_APP_BG);
 
 	BeginShaderMode(context->fxaa.shader);
 		inkpad_render_canvas(context, 0, 0);

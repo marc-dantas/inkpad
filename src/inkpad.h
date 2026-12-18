@@ -2,8 +2,9 @@
 #define INKPAD_H
 
 // General constants
-#define DEFAULT_BGCOLOR           (Color){ 15, 15, 15, 255 }
-#define PANEL_BGCOLOR             (Color){ 50, 50, 50, 130 }
+#define DEFAULT_APP_BG            (Color){ 0, 0, 0, 255 }
+#define DEFAULT_CANVAS_BG         (Color){ 15, 15, 15, 255 }
+#define DEFAULT_PANEL_BG          (Color){ 120, 120, 120, 120 }
 #define COLOR_OPTIONS             { BLACK, WHITE, BEIGE, RED, ORANGE, YELLOW, GREEN, LIME, SKYBLUE, BLUE, PURPLE }
 #define PANEL_PADDING             8          // Gap between elements inside the panel (pixels)
 #define DEFAULT_THICK             8.0f       // Default thickness of stroke
