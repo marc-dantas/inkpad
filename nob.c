@@ -119,8 +119,9 @@ bool build_linux_x86_64(bool debug) {
 	cmd_append(&cmd, CFLAGS);
 	
 	// Debug
-	if (debug) cmd_append(&cmd, DEBUGFLAGS);
-
+	if  (debug) cmd_append(&cmd, DEBUGFLAGS);
+	if (!debug) cmd_append(&cmd, "-O3");
+	
 	// Libraries
 	cmd_append(&cmd, "-lraylib", "-lm");
 
@@ -136,14 +137,14 @@ bool build_windows_x86_64(bool debug) {
 	if (!mkdir_if_not_exists(OUTPUT_DIR"windows-x86_64")) return false;
 	
 	// basic compilation
-	
 	cmd_append(&cmd, WINDOWS_CC, "-o", OUTPUT_DIR"windows-x86_64/inkpad.exe", INPUT_FILES);
 
 	// compiler flags
 	cmd_append(&cmd, CFLAGS);
 	
 	// Debug
-	if (debug) cmd_append(&cmd, DEBUGFLAGS);
+	if  (debug) cmd_append(&cmd, DEBUGFLAGS);
+	if (!debug) cmd_append(&cmd, "-O3");
 
 	// Libraries
 	cmd_append(&cmd, "-L./lib", "-lraylib", "-lwinmm", "-lgdi32");
